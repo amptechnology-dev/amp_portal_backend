@@ -26,6 +26,8 @@ import { Recruitment } from "../models/recruitment.model.js";
 import deleteFile from "../utils/DeleteFile.js";
 import { uploadToR2, deleteFromR2 } from "../utils/r2Uploader.js";
 import path from "path";
+import { Founder } from "../models/founder.model.js";
+import { StoryVideo } from "../models/storyVideo.model.js";
 
 export const getGallery = asyncHandler(async (req, res) => {
   const { id } = req.query;
@@ -338,5 +340,29 @@ export const postRecruitment = asyncHandler(async (req, res) => {
     return res
       .status(500)
       .json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const getFounder = asyncHandler(async (req, res) => {
+  try {
+    const officeId = req.office?._id || req.office;
+    const founder = await Founder.findOne({ office: officeId, is_active: true })
+      .select("-office -edited_by -__v")
+      .lean();
+    return res.json(new ApiResponse(200, founder, "Founder Data fetched."));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const getStoryVideo = asyncHandler(async (req, res) => {
+  try {
+    const officeId = req.office?._id || req.office;
+    const story = await StoryVideo.findOne({ office: officeId, is_active: true })
+      .select("-office -edited_by -__v")
+      .lean();
+    return res.json(new ApiResponse(200, story, "Story Video Data fetched."));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });

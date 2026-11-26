@@ -75,6 +75,9 @@ import {
   updateUsefulLinks,
   deleteUsefulLinks,
   listCounter,
+  listStoryVideo,
+  saveStoryVideo,
+  deleteStoryVideo,
   createCounter,
   updateCounter,
   deleteCounter,
@@ -86,6 +89,9 @@ import {
   getAllApplications,
   changeApplicationStatus,
   deleteApplication,
+  listFounder,
+  saveFounder,
+  deleteFounder,
 } from "../controllers/dashboard.controller.js";
 import validate from "../middlewares/validator.middleware.js";
 import { officeSchemaValidation } from "../validations/officeValidation.js";
@@ -249,5 +255,15 @@ router.route("/job/delete/:jobId").delete(deleteJob);
 router.route("/applications/list").get(getAllApplications);
 router.route("/applications/status/update/:id").put(changeApplicationStatus);
 router.route("/applications/delete/:id").delete(deleteApplication);
+
+// Founder Routes
+router.route("/founder/list").get(listFounder);
+router.route("/founder/save").put(upload.single("image"), saveFounder);
+router.route("/founder/delete").delete(deleteFounder);
+
+// Story Video Routes
+router.route("/story_video/list").get(listStoryVideo);
+router.route("/story_video/save").put(saveStoryVideo);
+router.route("/story_video/delete").delete(deleteStoryVideo);
 
 export default router;

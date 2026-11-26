@@ -46,6 +46,8 @@ router.route("/recruitment").post(shareupload.fields([
   ]),
   publicController.postRecruitment
 );
+router.route("/founder").get(publicController.getFounder);
+router.route("/story_video").get(publicController.getStoryVideo);
 registerPublicMaster("village", Village, "Village");
 registerPublicMaster("post_office", PostOfficeMaster, "Post Office");
 registerPublicMaster("police_station", PoliceStation, "Police Station");

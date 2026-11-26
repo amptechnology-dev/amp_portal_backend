@@ -26,6 +26,8 @@ import { Recruitment } from "../models/recruitment.model.js";
 import { uploadToR2, deleteFromR2 } from "../utils/r2Uploader.js";
 import deleteFile from "../utils/DeleteFile.js";
 import path from "path";
+import { Founder } from "../models/founder.model.js";
+import { StoryVideo } from "../models/storyVideo.model.js";
 
 export const index = asyncHandler((req, res) => {
   return res.json(new ApiResponse(200, { user: req.user }, "Welcome to Dashboard"));
@@ -1487,6 +1489,158 @@ export const deleteApplication = asyncHandler(async (req, res) => {
     return res
       .status(500)
       .json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+/* ================= FOUNDER ================= */
+// multipart form e array pathano jay na, tai JSON string hishebe ashe
+const parseJSON = (value, fallback = []) => {
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export const listFounder = asyncHandler(async (req, res) => {
+  try {
+    const founder = await Founder.findOne({ office: req.user?.office }).lean();
+    return res.json(new ApiResponse(200, founder, "Founder Data fetched."));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const saveFounder = asyncHandler(async (req, res) => {
+  try {
+    const office = req.user?.office;
+    const { name, designation, quote } = req.body;
+
+    if (!name?.trim() || !quote?.trim()) {
+      return res
+        .status(400)
+        .json(new ApiError(400, "Validation Error", "Name and message are required."));
+    }
+
+    const paragraphs = parseJSON(req.body.paragraphs)
+      .map((p) => String(p).trim())
+      .filter(Boolean);
+
+    const accordions = parseJSON(req.body.accordions)
+      .map((a) => ({ title: String(a?.title || "").trim(), text: String(a?.text || "").trim() }))
+      .filter((a) => a.title);
+
+    const oldFounder = await Founder.findOne({ office });
+
+    const data = {
+      office,
+      name: name.trim(),
+      designation: designation?.trim() || "Founder",
+      quote: quote.trim(),
+      paragraphs,
+      accordions,
+      edited_by: req.user._id,
+    };
+
+    if (req.file) {
+      const fileName = `office-management/founder-${office}-${Date.now()}${path.extname(req.file.originalname)}`;
+      data.image = await uploadToR2(req.file.buffer, fileName, req.file.mimetype);
+    }
+
+    let founder;
+    if (oldFounder) {
+      founder = await Founder.findByIdAndUpdate(oldFounder._id, data, { new: true });
+      // notun image upload hole purono ta delete
+      if (req.file && oldFounder.image) deleteFromR2(oldFounder.image);
+    } else {
+      founder = await Founder.create(data);
+    }
+
+    return res.status(oldFounder ? 200 : 201).json(
+      new ApiResponse(oldFounder ? 200 : 201, founder, "Founder saved successfully!")
+    );
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const deleteFounder = asyncHandler(async (req, res) => {
+  try {
+    const founder = await Founder.findOneAndDelete({ office: req.user?.office });
+    founder?.image && deleteFromR2(founder.image);
+    return res.json(new ApiResponse(200, {}, "Founder Deleted Successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+/* ================= STORY VIDEO ================= */
+const YOUTUBE_REGEX =
+  /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/;
+const isHttpUrl = (v) => /^https?:\/\/\S+$/i.test(v);
+
+export const listStoryVideo = asyncHandler(async (req, res) => {
+  try {
+    const story = await StoryVideo.findOne({ office: req.user?.office }).lean();
+    return res.json(new ApiResponse(200, story, "Story Video Data fetched."));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const saveStoryVideo = asyncHandler(async (req, res) => {
+  try {
+    const office = req.user?.office;
+    const { youtube_url, channel_url, kicker, title, text, points } = req.body;
+
+    const ytUrl = String(youtube_url || "").trim();
+    const chUrl = String(channel_url || "").trim();
+
+    if (!YOUTUBE_REGEX.test(ytUrl)) {
+      return res
+        .status(400)
+        .json(new ApiError(400, "Validation Error", "Please enter a valid YouTube video URL."));
+    }
+    if (chUrl && !isHttpUrl(chUrl)) {
+      return res
+        .status(400)
+        .json(new ApiError(400, "Validation Error", "Channel URL must start with http:// or https://"));
+    }
+
+    const data = {
+      office,
+      youtube_url: ytUrl,
+      channel_url: chUrl,
+      kicker: kicker?.trim() || "Our Story",
+      title: title?.trim() || "See our work in action",
+      text: text?.trim() || "",
+      points: (Array.isArray(points) ? points : [])
+        .map((p) => String(p).trim())
+        .filter(Boolean),
+      edited_by: req.user._id,
+    };
+
+    const old = await StoryVideo.findOne({ office });
+    const story = old
+      ? await StoryVideo.findByIdAndUpdate(old._id, data, { new: true })
+      : await StoryVideo.create(data);
+
+    return res
+      .status(old ? 200 : 201)
+      .json(new ApiResponse(old ? 200 : 201, story, "Story Video saved successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const deleteStoryVideo = asyncHandler(async (req, res) => {
+  try {
+    await StoryVideo.findOneAndDelete({ office: req.user?.office });
+    return res.json(new ApiResponse(200, {}, "Story Video Deleted Successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
