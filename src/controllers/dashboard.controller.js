@@ -269,10 +269,15 @@ export const addBanner = asyncHandler(async (req, res) => {
     if (!req.file) {
       return res.status(400).json(new ApiError(400, "Invalid File", "Please upload a valid file."));
     }
-    const office = await Office.findById(req.user?.office).select("banner");
+    const office = await Office.findById(req.user?.office).select("banner banner_text");
     const filename = `office-management/banner-${office._id}-${Date.now()}${path.extname(req.file.originalname)}`;
     const fileUrl = await uploadToR2(req.file.buffer, filename, req.file.mimetype);
+
+    // purono banner gulo r text na thakle faka text diye align kore nao
+    while (office.banner_text.length < office.banner.length) office.banner_text.push("");
+
     office.banner.push(fileUrl);
+    office.banner_text.push(String(req.body.text || "").trim().slice(0, 120));
     await office.save();
 
     return res.status(201).json(new ApiResponse(201, office, "Banner Added Successfully!"));
@@ -283,17 +288,17 @@ export const addBanner = asyncHandler(async (req, res) => {
 
 export const deleteBanner = asyncHandler(async (req, res) => {
   try {
-    const { index } = req.params;
-    const office = await Office.findById(req.user?.office).select("banner");
+    const index = Number(req.params.index);
+    const office = await Office.findById(req.user?.office).select("banner banner_text");
 
-    // Check if index is valid
-    if (index < 0 || index >= office.banner.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= office.banner.length) {
       return res.status(400).json(new ApiError(400, "Invalid File Index", "Please provide a valid index."));
     }
-    let filePath = office.banner[index];
+    const filePath = office.banner[index];
     office.banner.splice(index, 1);
+    if (index < office.banner_text.length) office.banner_text.splice(index, 1);
     await office.save();
-    deleteFromR2(filePath); //Deleting the file from R2
+    deleteFromR2(filePath); // R2 theke file delete
 
     return res.json(new ApiResponse(200, office, "Banner Deleted Successfully!"));
   } catch (error) {

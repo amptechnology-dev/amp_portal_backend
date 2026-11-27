@@ -55,6 +55,10 @@ const officeSchema = new Schema(
       trim: true,
       default: [],
     },
+    banner_text: {
+      type: [String],
+      default: [],
+    },
     logo: String,
     pradhan_name: { type: String },
     pradhan_mobile: { type: String },
