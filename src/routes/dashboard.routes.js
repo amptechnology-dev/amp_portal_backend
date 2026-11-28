@@ -92,6 +92,10 @@ import {
   listFounder,
   saveFounder,
   deleteFounder,
+  listDepartures,
+  addDeparture,
+  updateDeparture,
+  deleteDeparture
 } from "../controllers/dashboard.controller.js";
 import validate from "../middlewares/validator.middleware.js";
 import { officeSchemaValidation } from "../validations/officeValidation.js";
@@ -109,6 +113,11 @@ import {
 } from "../validations/dashboardValidations.js";
 
 const router = Router();
+
+const packageUploads = upload.fields([
+  { name: "image", maxCount: 1 },
+  { name: "gallery", maxCount: 8 },
+]);
 // Protected Routes
 router.route("/auth").get((req, res) => {
   res.send("Authenticated");
@@ -217,8 +226,8 @@ router.route("/video_gallery/delete/:id").delete(deleteVideo);
 
 // Package Routes
 router.route("/package/list").get(listPackages);
-router.route("/package/insert").post(upload.single("image"), validate(packageSchema), addPackage);
-router.route("/package/update/:id").put(upload.single("image"), validate(packageSchema), editPackage);
+router.route("/package/insert").post(packageUploads, validate(packageSchema), addPackage);
+router.route("/package/update/:id").put(packageUploads, validate(packageSchema), editPackage);
 router.route("/package/delete/:id").delete(deletePackage);
 
 // Bank Routes
@@ -265,5 +274,11 @@ router.route("/founder/delete").delete(deleteFounder);
 router.route("/story_video/list").get(listStoryVideo);
 router.route("/story_video/save").put(saveStoryVideo);
 router.route("/story_video/delete").delete(deleteStoryVideo);
+
+// Departure Routes
+router.route("/departure/list").get(listDepartures);
+router.route("/departure/insert").post(addDeparture);
+router.route("/departure/update/:id").put(updateDeparture);
+router.route("/departure/delete/:id").delete(deleteDeparture);
 
 export default router;

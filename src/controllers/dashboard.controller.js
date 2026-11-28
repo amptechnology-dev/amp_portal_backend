@@ -28,6 +28,8 @@ import deleteFile from "../utils/DeleteFile.js";
 import path from "path";
 import { Founder } from "../models/founder.model.js";
 import { StoryVideo } from "../models/storyVideo.model.js";
+import mongoose from "mongoose";
+import { Departure } from "../models/departure.model.js";
 
 export const index = asyncHandler((req, res) => {
   return res.json(new ApiResponse(200, { user: req.user }, "Welcome to Dashboard"));
@@ -63,13 +65,7 @@ export const updateOffice = asyncHandler(async (req, res) => {
   });
 
   if (!oldOffice) {
-    return res.status(404).json(
-      new ApiError(
-        404,
-        "Office not Found",
-        "Office not found or not Active."
-      )
-    );
+    return res.status(404).json(new ApiError(404, "Office not Found", "Office not found or not Active."));
   }
 
   try {
@@ -85,60 +81,36 @@ export const updateOffice = asyncHandler(async (req, res) => {
     if (req.files?.logo?.[0]) {
       const file = req.files.logo[0];
 
-      const filename = `office-management/logo-${oldOffice._id}-${Date.now()}${path.extname(
-        file.originalname
-      )}`;
+      const filename = `office-management/logo-${oldOffice._id}-${Date.now()}${path.extname(file.originalname)}`;
 
-      req.body.logo = await uploadToR2(
-        file.buffer,
-        filename,
-        file.mimetype
-      );
+      req.body.logo = await uploadToR2(file.buffer, filename, file.mimetype);
     }
 
     // Upload Logo Alt
     if (req.files?.logo_alt?.[0]) {
       const file = req.files.logo_alt[0];
 
-      const filename = `office-management/logo-alt-${oldOffice._id}-${Date.now()}${path.extname(
-        file.originalname
-      )}`;
+      const filename = `office-management/logo-alt-${oldOffice._id}-${Date.now()}${path.extname(file.originalname)}`;
 
-      req.body.logo_alt = await uploadToR2(
-        file.buffer,
-        filename,
-        file.mimetype
-      );
+      req.body.logo_alt = await uploadToR2(file.buffer, filename, file.mimetype);
     }
 
     // Upload Notification BG
     if (req.files?.notification_bg_iamge?.[0]) {
       const file = req.files.notification_bg_iamge[0];
 
-      const filename = `office-management/notification-bg-${oldOffice._id}-${Date.now()}${path.extname(
-        file.originalname
-      )}`;
+      const filename = `office-management/notification-bg-${oldOffice._id}-${Date.now()}${path.extname(file.originalname)}`;
 
-      req.body.notification_bg_iamge = await uploadToR2(
-        file.buffer,
-        filename,
-        file.mimetype
-      );
+      req.body.notification_bg_iamge = await uploadToR2(file.buffer, filename, file.mimetype);
     }
 
     // Upload Activity BG
     if (req.files?.activity_bg_iamge?.[0]) {
       const file = req.files.activity_bg_iamge[0];
 
-      const filename = `office-management/activity-bg-${oldOffice._id}-${Date.now()}${path.extname(
-        file.originalname
-      )}`;
+      const filename = `office-management/activity-bg-${oldOffice._id}-${Date.now()}${path.extname(file.originalname)}`;
 
-      req.body.activity_bg_iamge = await uploadToR2(
-        file.buffer,
-        filename,
-        file.mimetype
-      );
+      req.body.activity_bg_iamge = await uploadToR2(file.buffer, filename, file.mimetype);
     }
 
     const updatedOffice = await Office.findByIdAndUpdate(
@@ -163,49 +135,25 @@ export const updateOffice = asyncHandler(async (req, res) => {
 
     // Delete old files only when new file uploaded
 
-    if (
-      req.files?.logo?.[0] &&
-      oldOffice.logo
-    ) {
+    if (req.files?.logo?.[0] && oldOffice.logo) {
       await deleteFile(oldOffice.logo);
     }
 
-    if (
-      req.files?.logo_alt?.[0] &&
-      oldOffice.logo_alt
-    ) {
+    if (req.files?.logo_alt?.[0] && oldOffice.logo_alt) {
       await deleteFile(oldOffice.logo_alt);
     }
 
-    if (
-      req.files?.notification_bg_iamge?.[0] &&
-      oldOffice.notification_bg_iamge
-    ) {
+    if (req.files?.notification_bg_iamge?.[0] && oldOffice.notification_bg_iamge) {
       await deleteFile(oldOffice.notification_bg_iamge);
     }
 
-    if (
-      req.files?.activity_bg_iamge?.[0] &&
-      oldOffice.activity_bg_iamge
-    ) {
+    if (req.files?.activity_bg_iamge?.[0] && oldOffice.activity_bg_iamge) {
       await deleteFile(oldOffice.activity_bg_iamge);
     }
 
-    return res.json(
-      new ApiResponse(
-        200,
-        updatedOffice,
-        "Office data updated successfully!"
-      )
-    );
+    return res.json(new ApiResponse(200, updatedOffice, "Office data updated successfully!"));
   } catch (error) {
-    return res.status(500).json(
-      new ApiError(
-        500,
-        "Internal Server Error",
-        error.message
-      )
-    );
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
@@ -277,7 +225,11 @@ export const addBanner = asyncHandler(async (req, res) => {
     while (office.banner_text.length < office.banner.length) office.banner_text.push("");
 
     office.banner.push(fileUrl);
-    office.banner_text.push(String(req.body.text || "").trim().slice(0, 120));
+    office.banner_text.push(
+      String(req.body.text || "")
+        .trim()
+        .slice(0, 120)
+    );
     await office.save();
 
     return res.status(201).json(new ApiResponse(201, office, "Banner Added Successfully!"));
@@ -933,28 +885,18 @@ export const addBank = asyncHandler(async (req, res) => {
 
     // QR Upload
     if (req.file) {
-      const filename = `office-management/bank-qr-${req.user.office}-${Date.now()}${path.extname(
-        req.file.originalname
-      )}`;
+      const filename = `office-management/bank-qr-${req.user.office}-${Date.now()}${path.extname(req.file.originalname)}`;
 
-      const fileUrl = await uploadToR2(
-        req.file.buffer,
-        filename,
-        req.file.mimetype
-      );
+      const fileUrl = await uploadToR2(req.file.buffer, filename, req.file.mimetype);
 
       req.body.qr = fileUrl;
     }
 
     const newBank = await Bank.create(req.body);
 
-    return res
-      .status(201)
-      .json(new ApiResponse(201, newBank, "Bank Added Successfully!"));
+    return res.status(201).json(new ApiResponse(201, newBank, "Bank Added Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
@@ -969,56 +911,30 @@ export const editBank = asyncHandler(async (req, res) => {
     });
 
     if (!oldBank) {
-      return res
-        .status(404)
-        .json(new ApiError(404, "Not Found", "Bank not found"));
+      return res.status(404).json(new ApiError(404, "Not Found", "Bank not found"));
     }
 
     let oldQrUrl = oldBank.qr;
 
     // New QR uploaded
     if (req.file) {
-      const filename = `office-management/bank-qr-${req.user.office}-${Date.now()}${path.extname(
-        req.file.originalname
-      )}`;
+      const filename = `office-management/bank-qr-${req.user.office}-${Date.now()}${path.extname(req.file.originalname)}`;
 
-      const fileUrl = await uploadToR2(
-        req.file.buffer,
-        filename,
-        req.file.mimetype
-      );
+      const fileUrl = await uploadToR2(req.file.buffer, filename, req.file.mimetype);
 
       req.body.qr = fileUrl;
     }
 
-    const updatedBank = await Bank.findByIdAndUpdate(
-      oldBank._id,
-      req.body,
-      { new: true }
-    );
+    const updatedBank = await Bank.findByIdAndUpdate(oldBank._id, req.body, { new: true });
 
     // Delete old QR only if a new QR was uploaded
     if (req.file && oldQrUrl) {
       await deleteFile(oldQrUrl);
     }
 
-    return res.json(
-      new ApiResponse(
-        200,
-        updatedBank,
-        "Bank Updated Successfully!"
-      )
-    );
+    return res.json(new ApiResponse(200, updatedBank, "Bank Updated Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(
-        new ApiError(
-          500,
-          "Internal Server Error",
-          error.message
-        )
-      );
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
@@ -1038,42 +954,75 @@ export const listPackages = asyncHandler(async (req, res) => {
   }
 });
 
+const uploadPackageFile = (file, prefix) =>
+  uploadToR2(file.buffer, `office-management/${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${path.extname(file.originalname)}`, file.mimetype);
+
 export const addPackage = asyncHandler(async (req, res) => {
   req.body.edited_by = req.user._id;
   req.body.office = req.user?.office;
-  if (req.file) {
-    const fileName = `office-management/package-${Date.now()}${path.extname(req.file.originalname)}`;
-    const fileurl = await uploadToR2(req.file.buffer, fileName, req.file.mimetype);
-    req.body.image = fileurl;
+
+  const mainFile = req.files?.image?.[0];
+  if (!mainFile) {
+    return res.status(400).json(new ApiError(400, "Image required", "Please upload the main image."));
   }
 
+  const uploaded = [];
   try {
-    const newPackage = await Package.create(req.body);
+    req.body.image = await uploadPackageFile(mainFile, "package");
+    uploaded.push(req.body.image);
+
+    const gallery = await Promise.all((req.files?.gallery ?? []).map((f) => uploadPackageFile(f, "package-gallery")));
+    uploaded.push(...gallery);
+
+    const data = { ...req.body, ...buildPackageExtras(req.body) };
+    if (gallery.length) data.gallery = gallery;
+
+    const newPackage = await Package.create(data);
     return res.status(201).json(new ApiResponse(201, newPackage, "Package Added Successfully!"));
   } catch (error) {
+    uploaded.forEach((u) => deleteFromR2(u)); // fail হলে R2-তে অকারণ ফাইল জমবে না
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const editPackage = asyncHandler(async (req, res) => {
   req.body.edited_by = req.user._id;
+  req.body.office = req.user?.office;
+
+  const uploaded = [];
   try {
     const oldPackage = await Package.findOne({ _id: req.params.id, office: req.user?.office });
-
     if (!oldPackage) {
       return res.status(404).json(new ApiError(404, "Not Found", "Package not found"));
     }
-    if (req.file) {
-      const fileName = `office-management/package-${Date.now()}${path.extname(req.file.originalname)}`;
-      const fileurl = await uploadToR2(req.file.buffer, fileName, req.file.mimetype);
-      req.body.image = fileurl;
+
+    const mainFile = req.files?.image?.[0];
+    if (mainFile) {
+      req.body.image = await uploadPackageFile(mainFile, "package");
+      uploaded.push(req.body.image);
     }
 
-    const newPackage = await Package.findOneAndUpdate(oldPackage._id, req.body, { new: true });
-    req.file && deleteFromR2(oldPackage.image);
+    // form যে পুরনো ছবিগুলো রেখেছে শুধু সেগুলোই থাকবে (অন্য কোনো URL গ্রহণ করা হবে না)
+    const oldGallery = oldPackage.gallery ?? [];
+    const keep = req.body.existing_gallery !== undefined ? parseJSON(req.body.existing_gallery).filter((u) => oldGallery.includes(u)) : oldGallery;
 
-    return res.json(new ApiResponse(200, newPackage, "Bank Updated Successfully!"));
+    const added = await Promise.all((req.files?.gallery ?? []).map((f) => uploadPackageFile(f, "package-gallery")));
+    uploaded.push(...added);
+
+    const data = {
+      ...req.body,
+      ...buildPackageExtras(req.body),
+      gallery: [...keep, ...added].slice(0, 12),
+    };
+
+    const updated = await Package.findOneAndUpdate({ _id: oldPackage._id, office: req.user?.office }, data, { new: true });
+
+    oldGallery.filter((u) => !data.gallery.includes(u)).forEach((u) => deleteFromR2(u));
+    if (mainFile && oldPackage.image) deleteFromR2(oldPackage.image);
+
+    return res.json(new ApiResponse(200, updated, "Package Updated Successfully!"));
   } catch (error) {
+    uploaded.forEach((u) => deleteFromR2(u));
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
@@ -1088,7 +1037,7 @@ export const listEnquiries = asyncHandler(async (req, res) => {
   const office = req.user?.office;
 
   try {
-    const allEnquiries = await Enquiry.find({ office }).populate("package").sort("-updatedAt").lean();
+    const allEnquiries = await Enquiry.find({ office }).populate("package", "name price duration").populate("departure", "date departure_time").sort("-updatedAt").lean();
     return res.json(new ApiResponse(200, allEnquiries, "Enquiry Data fetched."));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
@@ -1250,9 +1199,7 @@ export const addJob = asyncHandler(async (req, res) => {
     const officeId = req.user?.office;
 
     if (!officeId) {
-      return res
-        .status(400)
-        .json(new ApiError(400, "Office not found", "Authenticated user does not have an office assigned."));
+      return res.status(400).json(new ApiError(400, "Office not found", "Authenticated user does not have an office assigned."));
     }
 
     const { office, ...jobBody } = req.body;
@@ -1262,38 +1209,26 @@ export const addJob = asyncHandler(async (req, res) => {
       office: officeId,
     });
 
-    return res.json(
-      new ApiResponse(201, job, "Job Created Successfully!")
-    );
-
+    return res.json(new ApiResponse(201, job, "Job Created Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const jobList = asyncHandler(async (req, res) => {
   try {
-
     const jobs = await Job.find({
       office: req.user?.office,
     }).sort({ createdAt: -1 });
 
-    return res.json(
-      new ApiResponse(200, jobs, "Job List Fetched Successfully!")
-    );
-
+    return res.json(new ApiResponse(200, jobs, "Job List Fetched Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const singleJob = asyncHandler(async (req, res) => {
   try {
-
     const { jobId } = req.params;
 
     const job = await Job.findOne({
@@ -1302,25 +1237,17 @@ export const singleJob = asyncHandler(async (req, res) => {
     });
 
     if (!job) {
-      return res
-        .status(404)
-        .json(new ApiResponse(404, "Not Found", "Job not found"));
+      return res.status(404).json(new ApiResponse(404, "Not Found", "Job not found"));
     }
 
-    return res.json(
-      new ApiResponse(200, job, "Job Details Fetched Successfully!")
-    );
-
+    return res.json(new ApiResponse(200, job, "Job Details Fetched Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const updateJob = asyncHandler(async (req, res) => {
   try {
-
     const { jobId } = req.params;
 
     const updatedJob = await Job.findOneAndUpdate(
@@ -1333,25 +1260,17 @@ export const updateJob = asyncHandler(async (req, res) => {
     );
 
     if (!updatedJob) {
-      return res
-        .status(404)
-        .json(new ApiResponse(404, "Not Found", "Job not found"));
+      return res.status(404).json(new ApiResponse(404, "Not Found", "Job not found"));
     }
 
-    return res.json(
-      new ApiResponse(200, updatedJob, "Job Updated Successfully!")
-    );
-
+    return res.json(new ApiResponse(200, updatedJob, "Job Updated Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const deleteJob = asyncHandler(async (req, res) => {
   try {
-
     const { jobId } = req.params;
 
     const deletedJob = await Job.findOneAndDelete({
@@ -1360,27 +1279,19 @@ export const deleteJob = asyncHandler(async (req, res) => {
     });
 
     if (!deletedJob) {
-      return res
-        .status(404)
-        .json(new ApiResponse(404, "Not Found", "Job not found"));
+      return res.status(404).json(new ApiResponse(404, "Not Found", "Job not found"));
     }
 
-    return res.json(
-      new ApiResponse(200, deletedJob, "Job Deleted Successfully!")
-    );
-
+    return res.json(new ApiResponse(200, deletedJob, "Job Deleted Successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const getAllApplications = asyncHandler(async (req, res) => {
   try {
-
     const applications = await Recruitment.find({
-      office: req.user?.office
+      office: req.user?.office,
     })
       .populate("jobId", "jobTitle jobType")
       .sort({ createdAt: -1 });
@@ -1400,100 +1311,63 @@ export const getAllApplications = asyncHandler(async (req, res) => {
 
       // Already full CDN URL saved in DB
       image: app.image || null,
-      cv: app.cv || null
+      cv: app.cv || null,
     }));
 
-    return res.json(
-      new ApiResponse(
-        200,
-        formattedApplications,
-        "Applications fetched successfully!"
-      )
-    );
-
+    return res.json(new ApiResponse(200, formattedApplications, "Applications fetched successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const changeApplicationStatus = asyncHandler(async (req, res) => {
   try {
-
     const applicationId = req.params?.applicationId || req.params?.id;
     const { status } = req.body;
 
     if (!applicationId) {
-      return res
-        .status(400)
-        .json(new ApiError(400, "Bad Request", "Application id is required."));
+      return res.status(400).json(new ApiError(400, "Bad Request", "Application id is required."));
     }
 
     const updatedApplication = await Recruitment.findOneAndUpdate(
       {
         _id: applicationId,
-        office: req.user?.office
+        office: req.user?.office,
       },
       { status },
       { new: true }
     );
 
     if (!updatedApplication) {
-      return res
-        .status(404)
-        .json(new ApiResponse(404, "Not Found", "Application not found"));
+      return res.status(404).json(new ApiResponse(404, "Not Found", "Application not found"));
     }
 
-    return res.json(
-      new ApiResponse(
-        200,
-        updatedApplication,
-        "Application status updated successfully!"
-      )
-    );
-
+    return res.json(new ApiResponse(200, updatedApplication, "Application status updated successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const deleteApplication = asyncHandler(async (req, res) => {
   try {
-
     const applicationId = req.params?.applicationId || req.params?.id;
 
     if (!applicationId) {
-      return res
-        .status(400)
-        .json(new ApiError(400, "Bad Request", "Application id is required."));
+      return res.status(400).json(new ApiError(400, "Bad Request", "Application id is required."));
     }
 
     const deletedApplication = await Recruitment.findOneAndDelete({
       _id: applicationId,
-      office: req.user?.office
+      office: req.user?.office,
     });
 
     if (!deletedApplication) {
-      return res
-        .status(404)
-        .json(new ApiResponse(404, "Not Found", "Application not found"));
+      return res.status(404).json(new ApiResponse(404, "Not Found", "Application not found"));
     }
 
-    return res.json(
-      new ApiResponse(
-        200,
-        deletedApplication,
-        "Application deleted successfully!"
-      )
-    );
-
+    return res.json(new ApiResponse(200, deletedApplication, "Application deleted successfully!"));
   } catch (error) {
-    return res
-      .status(500)
-      .json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
@@ -1507,6 +1381,57 @@ const parseJSON = (value, fallback = []) => {
   } catch {
     return fallback;
   }
+};
+
+/* ============ PACKAGE EXTRAS ============ */
+const buildPackageExtras = (b) => {
+  const x = {};
+  const has = (k) => b[k] !== undefined;
+  const s = (v) => String(v ?? "").trim();
+  const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+  const strList = (k) => parseJSON(b[k]).map(s).filter(Boolean);
+  const objList = (k, fn) => parseJSON(b[k]).map(fn).filter(Boolean);
+
+  if (has("region")) x.region = s(b.region) || undefined;
+  if (has("country")) x.country = s(b.country);
+  if (has("rating")) x.rating = num(b.rating);
+  if (has("reviews_count")) x.reviews_count = num(b.reviews_count) ?? 0;
+  if (has("departure_airport")) x.departure_airport = s(b.departure_airport);
+  if (has("report_before_hours")) x.report_before_hours = num(b.report_before_hours);
+
+  if (has("highlights")) x.highlights = strList("highlights");
+  if (has("inclusions")) x.inclusions = strList("inclusions");
+  if (has("exclusions")) x.exclusions = strList("exclusions");
+
+  if (has("itinerary")) x.itinerary = objList("itinerary", (i, idx) => (s(i?.text) ? { day: num(i.day) ?? idx + 1, text: s(i.text) } : null));
+  if (has("stops")) x.stops = objList("stops", (p) => (s(p?.name) ? { name: s(p.name), days: s(p.days), lat: num(p.lat), lng: num(p.lng) } : null));
+  if (has("addons")) x.addons = objList("addons", (a) => (s(a?.name) && num(a.amount) !== null ? { name: s(a.name), amount: num(a.amount) } : null));
+  if (has("cancellation_policy"))
+    x.cancellation_policy = objList("cancellation_policy", (c) => (s(c?.label) ? { label: s(c.label), days: s(c.days), percent: num(c.percent) } : null));
+  if (has("good_to_know")) x.good_to_know = objList("good_to_know", (g) => (s(g?.title) ? { title: s(g.title), text: s(g.text) } : null));
+  if (has("activities")) x.activities = objList("activities", (a) => (s(a?.title) ? { title: s(a.title), text: s(a.text) } : null));
+
+  if (has("hotels"))
+    x.hotels = objList("hotels", (h) =>
+      s(h?.name)
+        ? {
+            name: s(h.name),
+            stars: Math.min(5, Math.max(1, num(h.stars) ?? 3)),
+            per_night: num(h.per_night) ?? 0,
+            perks: Array.isArray(h.perks) ? h.perks.map(s).filter(Boolean) : [],
+            blurb: s(h.blurb),
+            map_url: /^https?:\/\//i.test(s(h.map_url)) ? s(h.map_url) : "", // শুধু http/https link
+          }
+        : null
+    );
+
+  if (has("negotiation")) {
+    try {
+      const n = typeof b.negotiation === "string" ? JSON.parse(b.negotiation) : b.negotiation;
+      x.negotiation = { enabled: !!n?.enabled, floor_percent: num(n?.floor_percent) ?? 0 };
+    } catch {}
+  }
+  return x;
 };
 
 export const listFounder = asyncHandler(async (req, res) => {
@@ -1524,9 +1449,7 @@ export const saveFounder = asyncHandler(async (req, res) => {
     const { name, designation, quote } = req.body;
 
     if (!name?.trim() || !quote?.trim()) {
-      return res
-        .status(400)
-        .json(new ApiError(400, "Validation Error", "Name and message are required."));
+      return res.status(400).json(new ApiError(400, "Validation Error", "Name and message are required."));
     }
 
     const paragraphs = parseJSON(req.body.paragraphs)
@@ -1563,9 +1486,7 @@ export const saveFounder = asyncHandler(async (req, res) => {
       founder = await Founder.create(data);
     }
 
-    return res.status(oldFounder ? 200 : 201).json(
-      new ApiResponse(oldFounder ? 200 : 201, founder, "Founder saved successfully!")
-    );
+    return res.status(oldFounder ? 200 : 201).json(new ApiResponse(oldFounder ? 200 : 201, founder, "Founder saved successfully!"));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
@@ -1582,8 +1503,7 @@ export const deleteFounder = asyncHandler(async (req, res) => {
 });
 
 /* ================= STORY VIDEO ================= */
-const YOUTUBE_REGEX =
-  /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/;
+const YOUTUBE_REGEX = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/;
 const isHttpUrl = (v) => /^https?:\/\/\S+$/i.test(v);
 
 export const listStoryVideo = asyncHandler(async (req, res) => {
@@ -1604,14 +1524,10 @@ export const saveStoryVideo = asyncHandler(async (req, res) => {
     const chUrl = String(channel_url || "").trim();
 
     if (!YOUTUBE_REGEX.test(ytUrl)) {
-      return res
-        .status(400)
-        .json(new ApiError(400, "Validation Error", "Please enter a valid YouTube video URL."));
+      return res.status(400).json(new ApiError(400, "Validation Error", "Please enter a valid YouTube video URL."));
     }
     if (chUrl && !isHttpUrl(chUrl)) {
-      return res
-        .status(400)
-        .json(new ApiError(400, "Validation Error", "Channel URL must start with http:// or https://"));
+      return res.status(400).json(new ApiError(400, "Validation Error", "Channel URL must start with http:// or https://"));
     }
 
     const data = {
@@ -1621,20 +1537,14 @@ export const saveStoryVideo = asyncHandler(async (req, res) => {
       kicker: kicker?.trim() || "Our Story",
       title: title?.trim() || "See our work in action",
       text: text?.trim() || "",
-      points: (Array.isArray(points) ? points : [])
-        .map((p) => String(p).trim())
-        .filter(Boolean),
+      points: (Array.isArray(points) ? points : []).map((p) => String(p).trim()).filter(Boolean),
       edited_by: req.user._id,
     };
 
     const old = await StoryVideo.findOne({ office });
-    const story = old
-      ? await StoryVideo.findByIdAndUpdate(old._id, data, { new: true })
-      : await StoryVideo.create(data);
+    const story = old ? await StoryVideo.findByIdAndUpdate(old._id, data, { new: true }) : await StoryVideo.create(data);
 
-    return res
-      .status(old ? 200 : 201)
-      .json(new ApiResponse(old ? 200 : 201, story, "Story Video saved successfully!"));
+    return res.status(old ? 200 : 201).json(new ApiResponse(old ? 200 : 201, story, "Story Video saved successfully!"));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
@@ -1649,5 +1559,60 @@ export const deleteStoryVideo = asyncHandler(async (req, res) => {
   }
 });
 
+/* ================= DEPARTURES ================= */
+export const listDepartures = asyncHandler(async (req, res) => {
+  try {
+    const rows = await Departure.find({ office: req.user?.office }).populate("package", "name duration price").sort({ date: 1 }).lean();
+    return res.json(new ApiResponse(200, rows, "Departure Data fetched."));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
 
+const departureBody = (b) => ({
+  package: b.package,
+  date: b.date,
+  departure_time: b.departure_time?.trim(),
+  report_time: b.report_time?.trim(),
+  seats_total: Number(b.seats_total),
+  seats_booked: Number(b.seats_booked) || 0,
+  season: b.season || "shoulder",
+  price: b.price === "" || b.price == null ? undefined : Number(b.price),
+  is_active: b.is_active ?? true,
+});
 
+export const addDeparture = asyncHandler(async (req, res) => {
+  try {
+    const data = departureBody(req.body);
+    if (!mongoose.isValidObjectId(data.package) || !data.date || !(data.seats_total >= 0)) {
+      return res.status(400).json(new ApiError(400, "Validation Error", "Package, date and seats are required."));
+    }
+    const pkg = await Package.exists({ _id: data.package, office: req.user?.office });
+    if (!pkg) return res.status(404).json(new ApiError(404, "Not Found", "Package not found."));
+
+    const dep = await Departure.create({ ...data, office: req.user?.office, edited_by: req.user._id });
+    return res.status(201).json(new ApiResponse(201, dep, "Departure Added Successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const updateDeparture = asyncHandler(async (req, res) => {
+  try {
+    const data = departureBody(req.body);
+    const dep = await Departure.findOneAndUpdate({ _id: req.params.id, office: req.user?.office }, { ...data, edited_by: req.user._id }, { new: true });
+    if (!dep) return res.status(404).json(new ApiError(404, "Not Found", "Departure not found"));
+    return res.json(new ApiResponse(200, dep, "Departure Updated Successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const deleteDeparture = asyncHandler(async (req, res) => {
+  try {
+    await Departure.findOneAndDelete({ _id: req.params.id, office: req.user?.office });
+    return res.json(new ApiResponse(200, {}, "Departure Deleted Successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});

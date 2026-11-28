@@ -10,6 +10,7 @@ import { SansadMaster } from "../models/sansadMaster.model.js";
 import { DocumentType } from "../models/documentType.model.js";
 import { MouzaMaster } from "../models/mouzaMaster.model.js";
 
+
 const router = Router();
 router.route("/ping").get((req, res) => {
   let start = Date.now();
@@ -35,6 +36,8 @@ router.route("/people").get(publicController.getPeople);
 router.route("/video-gallery").get(publicController.getVideos);
 router.route("/enquiry").post(publicController.postEnquiry);
 router.route("/package").get(publicController.getPackage);
+router.route("/departures").get(publicController.getDepartures);
+router.route("/negotiate").post(publicController.negotiate);
 router.route("/bank").get(publicController.getBank);
 router.route("/headings").get(publicController.getHeadings);
 router.route("/useful_links").get(publicController.getUsefulLinks);
