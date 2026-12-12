@@ -10,6 +10,7 @@ const noticeSchema = new mongoose.Schema(
     title: {
       type: String,
       required: true,
+      trim: true,
     },
     text: {
       type: String,
@@ -28,7 +29,7 @@ const noticeSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["tender", "notice", "notification"],
+      enum: ["notice", "notification", "announcement", "tender"],
       default: "notice",
     },
     edited_by: {
@@ -38,5 +39,7 @@ const noticeSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+noticeSchema.index({ office: 1, type: 1, start_date: -1 });
 
 export const Notice = mongoose.model("Notice", noticeSchema);

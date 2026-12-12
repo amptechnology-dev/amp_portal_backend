@@ -34,4 +34,6 @@ const gallerySchema = new Schema(
   }
 );
 
+gallerySchema.index({ office: 1, is_active: 1, createdAt: -1 });
+
 export const Gallery = mongoose.model("Gallery", gallerySchema);

@@ -9,6 +9,8 @@ import { PoliceStation } from "../models/policeStation.model.js";
 import { SansadMaster } from "../models/sansadMaster.model.js";
 import { DocumentType } from "../models/documentType.model.js";
 import { MouzaMaster } from "../models/mouzaMaster.model.js";
+import * as dev from "../controllers/development.controller.js";
+import { getArea } from "../controllers/area.controller.js";
 
 
 const router = Router();
@@ -50,6 +52,10 @@ router.route("/recruitment").post(shareupload.fields([
   publicController.postRecruitment
 );
 router.route("/founder").get(publicController.getFounder);
+router.route("/minister").get(publicController.getMinisters);
+router.route("/development").get(dev.listDevelopments);
+router.route("/plan").get(dev.getPlan);
+router.route("/area").get(getArea);
 router.route("/story_video").get(publicController.getStoryVideo);
 registerPublicMaster("village", Village, "Village");
 registerPublicMaster("post_office", PostOfficeMaster, "Post Office");

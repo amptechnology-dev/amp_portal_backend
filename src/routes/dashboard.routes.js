@@ -95,7 +95,8 @@ import {
   listDepartures,
   addDeparture,
   updateDeparture,
-  deleteDeparture
+  deleteDeparture,
+  updatePanchayatDetails
 } from "../controllers/dashboard.controller.js";
 import validate from "../middlewares/validator.middleware.js";
 import { officeSchemaValidation } from "../validations/officeValidation.js";
@@ -111,6 +112,8 @@ import {
   activitySchema,
   packageSchema,
 } from "../validations/dashboardValidations.js";
+import * as dev from "../controllers/development.controller.js";
+import * as area from "../controllers/area.controller.js";
 
 const router = Router();
 
@@ -136,6 +139,15 @@ router.route("/office/update").put(
   ]),
   validate(officeSchemaValidation),
   updateOffice
+);
+
+router.route("/office/panchayat").put(
+  upload.fields([
+    { name: "pradhan_image", maxCount: 1 },
+    { name: "upa_pradhan_image", maxCount: 1 },
+    { name: "secretary_image", maxCount: 1 },
+  ]),
+  updatePanchayatDetails
 );
 // router.route("/office/delete/:id").delete(deleteOffice);
 
@@ -280,5 +292,16 @@ router.route("/departure/list").get(listDepartures);
 router.route("/departure/insert").post(addDeparture);
 router.route("/departure/update/:id").put(updateDeparture);
 router.route("/departure/delete/:id").delete(deleteDeparture);
+
+router.route("/development/list").get(dev.listDevelopments);
+router.route("/development/insert").post(upload.single("image"), dev.saveDevelopment);
+router.route("/development/update/:id").put(upload.single("image"), dev.saveDevelopment);
+router.route("/development/delete/:id").delete(dev.deleteDevelopment);
+router.route("/plan").get(dev.getPlan).put(dev.savePlan);
+
+router.route("/area").get(area.getArea).put(area.saveArea);
+router.route("/area/place/insert").post(upload.single("image"), area.savePlace);
+router.route("/area/place/update/:id").put(upload.single("image"), area.savePlace);
+router.route("/area/place/delete/:id").delete(area.deletePlace);
 
 export default router;

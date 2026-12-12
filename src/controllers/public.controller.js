@@ -30,22 +30,24 @@ import { Founder } from "../models/founder.model.js";
 import { StoryVideo } from "../models/storyVideo.model.js";
 import mongoose from "mongoose";
 import { Departure } from "../models/departure.model.js";
+import { Minister } from "../models/minister.model.js";
 
-export const getGallery = asyncHandler(async (req, res) => {
-  const { id } = req.query;
-
+export const getGallery = async (req, res) => {
   try {
-    if (id) {
-      const gallery = await Gallery.find({ _id: id, office: req.office._id, is_active: true });
-      return res.json(new ApiResponse(200, gallery, "Gallery Data fetched."));
+    const office = req.office?._id ?? req.headers["office-id"]; // CHECK
+    if (!mongoose.isValidObjectId(office)) {
+      return res.status(400).json({ success: false, message: "Invalid office" });
     }
-
-    const gallery = await Gallery.find({ office: req.office._id, is_active: true }).sort({ createdAt: -1 });
-    return res.json(new ApiResponse(200, gallery, "Gallery Data fetched."));
+    const data = await Gallery.find({ office, is_active: true })
+      .select("category description image createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+    console.error("getGallery:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch gallery" });
   }
-});
+};
 
 export const getAbout = asyncHandler(async (req, res) => {
   try {
@@ -108,18 +110,40 @@ export const getOfficeDetails = asyncHandler(async (req, res) => {
 });
 
 export const getNotice = asyncHandler(async (req, res) => {
-  const { id } = req.query;
+  const { id, type } = req.query;
 
   try {
-    let currentDate = new Date();
+    const officeId = req.office?._id || req.office;
+
     if (id) {
-      const notice = await Notice.find({ _id: id, office: req.office });
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json(new ApiError(400, "Bad Request", "Invalid notice id."));
+      }
+      const notice = await Notice.find({ _id: id, office: officeId })
+        .select("-office -edited_by -__v")
+        .lean();
       return res.json(new ApiResponse(200, notice, "Notice Data fetched."));
     }
 
-    const notice = await Notice.find({ office: req.office, start_date: { $lte: currentDate }, expiry_date: { $gte: currentDate } })
-      .sort("-start_date")
+    const now = new Date();
+    const filter = {
+      office: officeId,
+      start_date: { $lte: now },
+      expiry_date: { $gte: now },
+    };
+
+    if (type) {
+      if (!Notice.schema.path("type").enumValues.includes(type)) {
+        return res.status(400).json(new ApiError(400, "Bad Request", "Invalid notice type."));
+      }
+      filter.type = type;
+    }
+
+    const notice = await Notice.find(filter)
+      .select("-office -edited_by -__v")
+      .sort({ start_date: -1 })
       .lean();
+
     return res.json(new ApiResponse(200, notice, "Notice Data fetched."));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
@@ -420,6 +444,19 @@ export const negotiate = asyncHandler(async (req, res) => {
       return res.json(new ApiResponse(200, { status: "counter", price: ask, round: r + 1 }, "Counter offer"));
     }
     return res.json(new ApiResponse(200, { status: "rejected", price: floor }, "Final offer"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+export const getMinisters = asyncHandler(async (req, res) => {
+  try {
+    const officeId = req.office?._id || req.office;
+    const ministers = await Minister.find({ office: officeId, is_active: true })
+      .select("name role image facts order")
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
+    return res.json(new ApiResponse(200, ministers, "Ministers fetched."));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }

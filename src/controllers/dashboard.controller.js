@@ -30,6 +30,7 @@ import { Founder } from "../models/founder.model.js";
 import { StoryVideo } from "../models/storyVideo.model.js";
 import mongoose from "mongoose";
 import { Departure } from "../models/departure.model.js";
+import fs from "fs/promises";
 
 export const index = asyncHandler((req, res) => {
   return res.json(new ApiResponse(200, { user: req.user }, "Welcome to Dashboard"));
@@ -458,63 +459,88 @@ export const deleteStaff = asyncHandler((req, res) => {
     });
 });
 
-export const listGallery = asyncHandler(async (req, res) => {
-  const office = req.user?.office;
+/* ================= GALLERY ================= */
+const uploadGalleryImage = (file) => {
+  const fileName = `office-management/gallery-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${path.extname(file.originalname)}`;
+  return uploadToR2(file.buffer, fileName, file.mimetype);
+};
 
+export const listGallery = asyncHandler(async (req, res) => {
   try {
-    const allGallery = await Gallery.find({ office }).sort({ updatedAt: -1 }).lean();
-    return res.json(new ApiResponse(200, allGallery, "Gallery Data fetched."));
+    const data = await Gallery.find({ office: req.user?.office }).sort({ createdAt: -1 }).lean();
+    return res.json(new ApiResponse(200, data, "Gallery Data fetched."));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const addGallery = asyncHandler(async (req, res) => {
-  try {
-    req.body.edited_by = req.user._id;
-    req.body.office = req.user?.office;
-    if (req.file) {
-      const fileName = `office-management/gallery-${Date.now()}${path.extname(req.file.originalname)}`;
-      const fileUrl = await uploadToR2(req.file.buffer, fileName, req.file.mimetype);
-      req.body.image = fileUrl;
-    }
+  if (!req.file) {
+    return res.status(400).json(new ApiError(400, "Image is required", "Image is required"));
+  }
 
-    const newGallery = await Gallery.create(req.body);
-    return res.status(201).json(new ApiResponse(201, newGallery, "Gallery Added Successfully!"));
+  let imageUrl;
+  try {
+    const { category, description } = req.body;
+    imageUrl = await uploadGalleryImage(req.file);
+
+    const data = await Gallery.create({
+      office: req.user?.office,
+      category,
+      description,
+      image: imageUrl,
+      edited_by: req.user?._id,
+    });
+    return res.status(201).json(new ApiResponse(201, data, "Image Added Successfully!"));
   } catch (error) {
-    return res.status(500).json(new ApiError(500, "Failed to Add Gallery into Database", error.message));
+    console.error("addGallery:", error);
+    imageUrl && deleteFromR2(imageUrl);
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const updateGallery = asyncHandler(async (req, res) => {
+  let imageUrl;
   try {
-    req.body.edited_by = req.user._id;
-    req.body.office = req.user?.office;
-
-    const oldGallery = await Gallery.findById(req.params.id);
-    if (req.file) {
-      const fileName = `office-management/gallery-${Date.now()}${path.extname(req.file.originalname)}`;
-      const fileUrl = await uploadToR2(req.file.buffer, fileName, req.file.mimetype);
-      req.body.image = fileUrl;
+    const { id } = req.params;
+    const item = mongoose.isValidObjectId(id) && (await Gallery.findOne({ _id: id, office: req.user?.office }));
+    if (!item) {
+      return res.status(404).json(new ApiError(404, "Not Found", "Image not found"));
     }
 
-    const updatedGallery = await Gallery.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    req.file && deleteFromR2(oldGallery.image);
-    return res.json(new ApiResponse(200, updatedGallery, "Gallery Data Updated!"));
+    const oldImage = item.image;
+    const { category, description } = req.body;
+    if (category !== undefined) item.category = category;
+    if (description !== undefined) item.description = description;
+    item.edited_by = req.user?._id;
+
+    if (req.file) {
+      imageUrl = await uploadGalleryImage(req.file);
+      item.image = imageUrl;
+    }
+
+    await item.save();
+    imageUrl && oldImage && deleteFromR2(oldImage);
+    return res.json(new ApiResponse(200, item, "Image Updated Successfully!"));
   } catch (error) {
-    return res.status(500).json(new ApiError(500, "Can not Update the Gallery Data", error.message));
+    console.error("updateGallery:", error);
+    imageUrl && deleteFromR2(imageUrl);
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
-export const deleteGallery = asyncHandler((req, res) => {
-  Gallery.findByIdAndDelete(req.params.id)
-    .then((gallery) => {
-      gallery?.image && deleteFromR2(gallery.image);
-      return res.json(new ApiResponse(200, {}, "Gallery Deleted!"));
-    })
-    .catch((error) => {
-      return res.status(500).json(new ApiError(500, "Can not Delete the Gallery", error.message));
-    });
+export const deleteGallery = asyncHandler(async (req, res) => {
+  try {
+    const { id } = req.params;
+    const item = mongoose.isValidObjectId(id) && (await Gallery.findOneAndDelete({ _id: id, office: req.user?.office }));
+    if (!item) {
+      return res.status(404).json(new ApiError(404, "Not Found", "Image not found"));
+    }
+    item.image && deleteFromR2(item.image);
+    return res.json(new ApiResponse(200, {}, "Image Deleted Successfully!"));
+  } catch (error) {
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
 });
 
 export const listNotice = asyncHandler(async (req, res) => {
@@ -796,48 +822,42 @@ export const listPeoples = asyncHandler(async (req, res) => {
 });
 
 //TODO: R2 implementation
-export const addPeople = asyncHandler(async (req, res) => {
-  req.body.office = req.user?.office;
-  if (req.file) {
-    req.body.image = req.file.path;
-  }
-
+const savePeople = asyncHandler(async (req, res) => {
+  let uploaded;
   try {
-    const newPeople = await People.create(req.body);
-    return res.status(201).json(new ApiResponse(201, newPeople, "People Added Successfully!"));
-  } catch (error) {
-    req.file && deleteFile(req.file.path);
-    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
-  }
-});
+    const office = req.user?.office;
+    const { id } = req.params;
+    const person = id ? await People.findOne({ _id: id, office }) : new People({ office });
+    if (!person) return res.status(404).json(new ApiError(404, "Not Found", "Member not found"));
 
-//TODO: R2 implementation
-export const editPeople = asyncHandler(async (req, res) => {
-  try {
-    const oldPeople = await People.findOne({ _id: req.params.id, office: req.user?.office });
+    ["name", "phone", "about", "designation", "link"].forEach((k) => {
+      if (req.body[k] !== undefined) person.set(k, req.body[k]);
+    });
 
-    if (!oldPeople) {
-      return res.status(404).json(new ApiError(404, "Not Found", "People not found"));
-    }
-
+    const oldImage = person.image;
     if (req.file) {
-      req.body.image = req.file.path;
+      const fileName = `office-management/member-${Date.now()}${path.extname(req.file.originalname)}`;
+      uploaded = await uploadToR2(req.file.buffer, fileName, req.file.mimetype);
+      person.image = uploaded;
     }
 
-    const newPeople = await People.findOneAndUpdate(oldPeople._id, req.body, { new: true });
-    req.file && deleteFile(oldPeople.image);
-
-    return res.json(new ApiResponse(200, newPeople, "Activity Updated Successfully!"));
+    await person.save();
+    if (uploaded && /^https?:/i.test(oldImage)) deleteFromR2(oldImage);
+    return res.json(new ApiResponse(200, person, "Member saved!"));
   } catch (error) {
-    req.file && deleteFile(req.file.path);
+    uploaded && deleteFromR2(uploaded);
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
+
+export const addPeople = savePeople;
+export const editPeople = savePeople;
 
 export const deletePeople = asyncHandler(async (req, res) => {
-  const people = await People.findOneAndDelete({ _id: req.params.id, office: req.user?.office });
-  people.image && deleteFile(people.image);
-  return res.json(new ApiResponse(200, {}, "People Deleted Successfully!"));
+  const person = await People.findOneAndDelete({ _id: req.params.id, office: req.user?.office });
+  if (!person) return res.status(404).json(new ApiError(404, "Not Found", "Member not found"));
+  if (/^https?:/i.test(person.image)) deleteFromR2(person.image);
+  return res.json(new ApiResponse(200, {}, "Member deleted!"));
 });
 
 export const listVideos = asyncHandler(async (req, res) => {
@@ -1117,29 +1137,14 @@ export const listCounter = asyncHandler(async (req, res) => {
 });
 
 export const createCounter = asyncHandler(async (req, res) => {
-  const { text, value } = req.body;
+  const { icon, text, value } = req.body;
   const office = req.user?.office;
 
   try {
-    let counter = await Counter.findOne({ office: office });
-
-    if (!counter) {
-      counter = new Counter({
-        office: office,
-        counter: [{ text, value }],
-      });
-      // Save the new counter to the database if it doesn't exist
-      const createdCounter = await counter.save();
-      return res.status(201).json(new ApiResponse(201, createdCounter, "Counter Created Successfully!"));
-    }
-
-    // Check if the counter already has 4 items
-    // if (counter.counter.length >= 4) {
-    //   return res.status(400).json(new ApiError(400, "Counter Limit Exceeded", "You can only add 4 items to the counter."));
-    // }
-    counter.counter.push({ text, value });
-    const updatedCounter = await counter.save();
-    res.status(201).json(new ApiResponse(201, updatedCounter, "Counter Created Successfully!"));
+    const counter = (await Counter.findOne({ office })) || new Counter({ office, counter: [] });
+    counter.counter.push({ icon: icon || undefined, text, value });
+    await counter.save();
+    return res.status(201).json(new ApiResponse(201, counter, "Counter Created Successfully!"));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
@@ -1148,48 +1153,36 @@ export const createCounter = asyncHandler(async (req, res) => {
 export const updateCounter = asyncHandler(async (req, res) => {
   try {
     const { counterItemId } = req.params;
-    const { text, value } = req.body;
+    const { icon, text, value } = req.body;
 
-    // Find the counter and update the specific counter item
-    const updatedCounter = await Counter.findOneAndUpdate(
-      { office: req.user?.office, "counter._id": counterItemId },
-      {
-        $set: {
-          "counter.$.text": text,
-          "counter.$.value": value,
-        },
-      },
-      { new: true, runValidators: true }
-    );
+    const update = { "counter.$.text": text, "counter.$.value": value };
+    if (icon) update["counter.$.icon"] = icon;
+
+    const updatedCounter = await Counter.findOneAndUpdate({ office: req.user?.office, "counter._id": counterItemId }, { $set: update }, { new: true, runValidators: true });
 
     if (!updatedCounter) {
       return res.status(404).json(new ApiError(404, "Not Found", "Counter not found"));
     }
-
-    res.status(200).json(new ApiResponse(200, updatedCounter, "Counter Updated Successfully!"));
+    return res.json(new ApiResponse(200, updatedCounter, "Counter Updated Successfully!"));
   } catch (error) {
-    res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+    return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
 
 export const deleteCounter = asyncHandler(async (req, res) => {
   try {
     const { counterItemId } = req.params;
-    const deletedCounter = await Counter.findOneAndUpdate(
-      { office: req.user?.office },
-      {
-        $pull: {
-          counter: { _id: counterItemId },
-        },
-      },
+    const updatedCounter = await Counter.findOneAndUpdate(
+      { office: req.user?.office, "counter._id": counterItemId },
+      { $pull: { counter: { _id: counterItemId } } },
       { new: true }
     );
 
-    if (!deletedCounter) {
-      return res.status(404).json(new ApiResponse(404, "Not Found", "Counter not found"));
+    if (!updatedCounter) {
+      return res.status(404).json(new ApiError(404, "Not Found", "Counter not found"));
     }
-    return res.json(new ApiResponse(200, deletedCounter, "Counter Deleted Successfully!"));
-  } catch {
+    return res.json(new ApiResponse(200, updatedCounter, "Counter Deleted Successfully!"));
+  } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
   }
 });
@@ -1614,5 +1607,61 @@ export const deleteDeparture = asyncHandler(async (req, res) => {
     return res.json(new ApiResponse(200, {}, "Departure Deleted Successfully!"));
   } catch (error) {
     return res.status(500).json(new ApiError(500, "Internal Server Error", error.message));
+  }
+});
+
+/* ================= PANCHAYAT DETAILS ================= */
+const PANCHAYAT_FIELDS = [
+  "address",
+  "block",
+  "district",
+  "state",
+  "pin_code",
+  "gp_code",
+  "total_area",
+  "established",
+  "main_occupation",
+  "office_hours",
+  "pradhan_name",
+  "pradhan_mobile",
+  "upa_pradhan_name",
+  "upa_pradhan_mobile",
+  "secretary_name",
+  "secretary_mobile",
+];
+const PANCHAYAT_IMAGES = ["pradhan_image", "upa_pradhan_image", "secretary_image"];
+
+export const updatePanchayatDetails = asyncHandler(async (req, res) => {
+  const fail = (code, message) => res.status(code).json(new ApiError(code, message, message));
+  const uploaded = [];
+
+  try {
+    const office = await Office.findOne({ _id: req.user?.office, is_active: true }).lean();
+    if (!office) return fail(404, "Office not found.");
+
+    const data = { edited_by: req.user._id };
+    for (const key of PANCHAYAT_FIELDS) {
+      if (req.body[key] !== undefined) data[key] = String(req.body[key]).trim();
+    }
+    if (!data.address) delete data.address; // address required, tai faka hole purono ta thakbe
+
+    const badMobile = ["pradhan_mobile", "upa_pradhan_mobile", "secretary_mobile"].some((k) => data[k] && !/^\d{10}$/.test(data[k]));
+    if (badMobile) return fail(400, "Mobile number must be 10 digits.");
+    if (data.pin_code && !/^\d{6}$/.test(data.pin_code)) return fail(400, "PIN code must be 6 digits.");
+
+    for (const key of PANCHAYAT_IMAGES) {
+      const file = req.files?.[key]?.[0];
+      if (!file) continue;
+      const name = `office-management/${key}-${office._id}-${Date.now()}${path.extname(file.originalname)}`;
+      data[key] = await uploadToR2(file.buffer, name, file.mimetype);
+      uploaded.push(key);
+    }
+
+    const updated = await Office.findByIdAndUpdate(office._id, data, { new: true, runValidators: true });
+    uploaded.forEach((key) => office[key] && deleteFromR2(office[key]));
+
+    return res.json(new ApiResponse(200, updated, "Panchayat details updated!"));
+  } catch (error) {
+    return fail(500, error.message);
   }
 });

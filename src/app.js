@@ -33,6 +33,7 @@ import { publicCertificateRouter, adminCertificateRouter } from "./routes/certif
 import applicationAdminRouter from "./routes/applicationAdmin.routes.js";
 import masterDataRouter from "./routes/masterData.routes.js";
 import userFileDownloadRouter from "./routes/userFileDownload.routes.js";
+import ministerRouter from "./routes/minister.routes.js";
 
 //routes declaration
 app.use("/api/users", userRouter);
@@ -52,6 +53,8 @@ app.use("/admin", adminRouter);
 app.use("/api/dashboard/application", verifyJWT, applicationAdminRouter);
 app.use("/api/dashboard/application", verifyJWT, adminCertificateRouter);
 app.use("/api/dashboard/manage_data", verifyJWT, masterDataRouter);
+
+app.use("/api/dashboard/minister", ministerRouter);
 
 // http://localhost:8000/api/v1/users/register
 

@@ -18,6 +18,7 @@ const activitySchema = new mongoose.Schema(
       trim: true,
       maxLength: 500,
     },
+    date: { type: Date },
     image: {
       type: String,
       trim: true,
