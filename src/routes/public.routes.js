@@ -11,7 +11,8 @@ import { DocumentType } from "../models/documentType.model.js";
 import { MouzaMaster } from "../models/mouzaMaster.model.js";
 import * as dev from "../controllers/development.controller.js";
 import { getArea } from "../controllers/area.controller.js";
-
+import { listPanchayatServices } from "../controllers/panchayatService.controller.js";
+import { listSchemes } from "../controllers/scheme.controller.js";
 
 const router = Router();
 router.route("/ping").get((req, res) => {
@@ -45,9 +46,10 @@ router.route("/headings").get(publicController.getHeadings);
 router.route("/useful_links").get(publicController.getUsefulLinks);
 router.route("/counter").get(publicController.getCounter);
 router.route("/jobs").get(publicController.jobList);
-router.route("/recruitment").post(shareupload.fields([
+router.route("/recruitment").post(
+  shareupload.fields([
     { name: "cv", maxCount: 1 },
-    { name: "image", maxCount: 1 }
+    { name: "image", maxCount: 1 },
   ]),
   publicController.postRecruitment
 );
@@ -56,12 +58,14 @@ router.route("/minister").get(publicController.getMinisters);
 router.route("/development").get(dev.listDevelopments);
 router.route("/plan").get(dev.getPlan);
 router.route("/area").get(getArea);
+router.route("/panchayat_service").get(listPanchayatServices);
+router.route("/scheme").get(listSchemes);
 router.route("/story_video").get(publicController.getStoryVideo);
 registerPublicMaster("village", Village, "Village");
 registerPublicMaster("post_office", PostOfficeMaster, "Post Office");
 registerPublicMaster("police_station", PoliceStation, "Police Station");
 registerPublicMaster("sansad", SansadMaster, "Sansad");
 registerPublicMaster("id_type", DocumentType, "Document Type");
-registerPublicMaster("mouza", MouzaMaster, "Mouza")
+registerPublicMaster("mouza", MouzaMaster, "Mouza");
 
 export default router;

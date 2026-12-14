@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { upload } from "../middlewares/imageUpload.middleware.js";
-import { upload as pdfUpload } from "../middlewares/pdfUpload.middleware.js";
+import { upload as pdfUpload, memoryUpload as noticeUpload } from "../middlewares/pdfUpload.middleware.js";
 import { upload as videoUpload } from "../middlewares/videoUpload.middleware.js";
 
 import {
@@ -114,6 +114,8 @@ import {
 } from "../validations/dashboardValidations.js";
 import * as dev from "../controllers/development.controller.js";
 import * as area from "../controllers/area.controller.js";
+import * as ps from "../controllers/panchayatService.controller.js";
+import * as scheme from "../controllers/scheme.controller.js";
 
 const router = Router();
 
@@ -194,8 +196,8 @@ router.route("/gallery/delete/:id").delete(deleteGallery);
 
 // Notice Routes
 router.route("/notice/list").get(listNotice);
-router.route("/notice/insert").post(pdfUpload.single("link"), validate(noticeSchema), addNotice);
-router.route("/notice/update/:id").put(pdfUpload.single("link"), validate(noticeSchema), updateNotice);
+router.route("/notice/insert").post(noticeUpload.single("link"), validate(noticeSchema), addNotice);
+router.route("/notice/update/:id").put(noticeUpload.single("link"), validate(noticeSchema), updateNotice);
 router.route("/notice/delete/:id").delete(deleteNotice);
 
 // Faq Routes
@@ -303,5 +305,15 @@ router.route("/area").get(area.getArea).put(area.saveArea);
 router.route("/area/place/insert").post(upload.single("image"), area.savePlace);
 router.route("/area/place/update/:id").put(upload.single("image"), area.savePlace);
 router.route("/area/place/delete/:id").delete(area.deletePlace);
+
+router.route("/panchayat_service/list").get(ps.listPanchayatServices);
+router.route("/panchayat_service/insert").post(upload.single("image"), ps.savePanchayatService);
+router.route("/panchayat_service/update/:id").put(upload.single("image"), ps.savePanchayatService);
+router.route("/panchayat_service/delete/:id").delete(ps.deletePanchayatService);
+
+router.route("/scheme/list").get(scheme.listSchemes);
+router.route("/scheme/insert").post(upload.single("image"), scheme.saveScheme);
+router.route("/scheme/update/:id").put(upload.single("image"), scheme.saveScheme);
+router.route("/scheme/delete/:id").delete(scheme.deleteScheme);
 
 export default router;

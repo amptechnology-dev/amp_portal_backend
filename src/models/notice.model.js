@@ -29,7 +29,7 @@ const noticeSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["notice", "notification", "announcement", "tender"],
+      enum: ["notice", "notification", "announcement", "tender", "news"],
       default: "notice",
     },
     edited_by: {

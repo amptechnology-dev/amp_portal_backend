@@ -578,7 +578,7 @@ export const addNotice = asyncHandler(async (req, res) => {
 
 export const updateNotice = asyncHandler(async (req, res) => {
   let office = await Office.findById(req.user?.office);
-  let oldNotice = await Notice.findById(req.params.id);
+  let oldNotice = await Notice.findOne({ _id: req.params.id, office: req.user?.office });
   if (!office || !oldNotice) {
     return res.status(404).json(new ApiError(404, "Not Found", "Office or Notice Not Found!"));
   }
@@ -601,7 +601,7 @@ export const updateNotice = asyncHandler(async (req, res) => {
 });
 
 export const deleteNotice = asyncHandler((req, res) => {
-  Notice.findByIdAndDelete(req.params.id)
+  Notice.findOneAndDelete({ _id: req.params.id, office: req.user?.office })
     .then((notice) => {
       notice?.link && deleteFromR2(notice.link);
       return res.json(new ApiResponse(200, {}, "Notice Deleted!"));
